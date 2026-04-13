@@ -169,13 +169,8 @@ void menu(int item)
 	glutPostRedisplay();
 }
 
-
-
-
-//This function is called to display objects on screen.
 void display() 
 {
-	//Clearing the color on the screen.
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 	glViewport(0, 0, Glut_w, Glut_h);
@@ -195,6 +190,7 @@ void display()
 		1, GL_FALSE, &normal_matrix[0][0]);
  
 	vector<GLfloat> color; 
+
 	color.resize(4);
 
 	if ( (drawmesh && vaos[VAO_TRIANGLES_NORMSPERVERTEX]) || drawsilhouette)
@@ -253,20 +249,24 @@ void display()
 		vector <GLuint> silhouette_edges;
 		for (vector<myHalfedge *>::iterator it = m->halfedges.begin(); it != m->halfedges.end(); it++)
 		{
-			/**** TODO: WRITE CODE TO COMPUTE SILHOUETTE ****/
 			myHalfedge *e = (*it);
 			myVertex *v1 = (*it)->source;
 			if ((*it)->twin == NULL) continue;
 			myVertex *v2 = (*it)->twin->source;
 
-			//myVector3D toCamera(
-				//camera_eye.X - v1->point->X,
-				//camera_eye.Y - v1->point->Y,
-				//camera_eye.Z - v1->point->Z
-			//)
+			myVector3D toCamera(
+				camera_eye.X - v1->point->X,
+				camera_eye.Y - v1->point->Y,
+				camera_eye.Z - v1->point->Z
+			);
 
-			//MyVector3D *n1 = 
-			if ( 0 /*ADD THE CONDITION TO CHECK IF THE HALFEDGE DEFINED BY (V1, V2) IS A SILHOUETTE EDGE*/ )
+			myVector3D* n1 = e->adjacent_face->normal;
+			myVector3D* n2 = e->twin->adjacent_face->normal;
+
+			double dot1 = toCamera * (*n1);
+			double dot2 = toCamera * (*n2);
+
+			if ( dot1 * dot2  < 0 )
 			{
 				silhouette_edges.push_back(v1->index);
 				silhouette_edges.push_back(v2->index);
