@@ -17,20 +17,24 @@ myVertex::~myVertex(void)
 
 void myVertex::computeNormal()
 {
-	myHalfedge* step = originof;
-	normal->dX = normal->dY = normal->dZ = 0;
-	int counter = 0;
+    myHalfedge* step = originof;
+    normal->dX = normal->dY = normal->dZ = 0;
+    int counter = 0;
+    do {
+        if (step->adjacent_face != nullptr && step->adjacent_face->normal != nullptr)
+        {
+            myVector3D* fn = step->adjacent_face->normal;
+            *normal += *fn;
+            counter++;
+        }
+        if (step->twin == nullptr) break;
+        step = step->twin->next;
+    } while (step != originof);
 
-	do {
-		myVector3D* fn = step->adjacent_face->normal;
-		*normal += *fn;
-		counter++;
-		step = step->twin->next;
-	} while (step != originof);
-
-	normal->dX /= counter;
-	normal->dY /= counter;
-	normal->dZ /= counter;
-
-
+    if (counter > 0)
+    {
+        normal->dX /= counter;
+        normal->dY /= counter;
+        normal->dZ /= counter;
+    }
 }
