@@ -230,91 +230,81 @@ void myMesh::triangulate()
 
 bool myMesh::triangulate(myFace* f)
 {
-	// collecter tous les half-edges de la face
-	vector<myHalfedge*> hes;
-	myHalfedge* he = f->adjacent_halfedge;
-	do {
-		hes.push_back(he);
-		he = he->next;
-	} while (he != f->adjacent_halfedge);
+    vector<myHalfedge*> hes;
+    myHalfedge* he = f->adjacent_halfedge;
+    do {
+        hes.push_back(he);
+        he = he->next;
+    } while (he != f->adjacent_halfedge);
 
-	// si déjà triangle, rien à faire
-	if (hes.size() == 3) return false;
+    if (hes.size() == 3) return false;
 
-	myVertex* v0 = hes[0]->source;
+    myVertex* v0 = hes[0]->source;
+    vector<myHalfedge*> diags;
 
-	vector<myHalfedge*> diags; // stocker les diagonales pour lier les twins
+    for (unsigned int i = 1; i < hes.size() - 1; i++)
+    {
+        myFace* newface = new myFace();
+        faces.push_back(newface);
 
-	for (unsigned int i = 1; i < hes.size() - 1; i++)
-	{
-		myFace* newface = new myFace();
-		faces.push_back(newface);
+        myHalfedge* h0 = new myHalfedge();
+        myHalfedge* h1 = hes[i];
+        myHalfedge* h2 = new myHalfedge();
 
-		myHalfedge* h0 = new myHalfedge(); // v0 -> vi
-		myHalfedge* h1 = hes[i];           // vi -> vi+1 (existant)
-		myHalfedge* h2 = new myHalfedge(); // vi+1 -> v0
+        h0->source = v0;
+        h2->source = hes[i + 1]->source;
 
-		h0->source = v0;
-		h2->source = hes[i + 1]->source;
+        h0->adjacent_face = newface;
+        h1->adjacent_face = newface;
+        h2->adjacent_face = newface;
 
-		h0->adjacent_face = newface;
-		h1->adjacent_face = newface;
-		h2->adjacent_face = newface;
+        if (i == 1)
+        {
+            hes[0]->adjacent_face = newface;
+            hes[0]->next = h1; h1->prev = hes[0];
+            h1->next = h2;     h2->prev = h1;
+            h2->next = hes[0]; hes[0]->prev = h2;
+            newface->adjacent_halfedge = hes[0];
+            h2->twin = nullptr;
+            diags.push_back(h2);
+            halfedges.push_back(h2);
+        }
+        else if (i == hes.size() - 2)
+        {
+            hes[hes.size()-1]->adjacent_face = newface;
+            h0->next = h1; h1->prev = h0;
+            h1->next = hes[hes.size()-1]; hes[hes.size()-1]->prev = h1;
+            hes[hes.size()-1]->next = h0; h0->prev = hes[hes.size()-1];
+            newface->adjacent_halfedge = h0;
+            h0->twin = nullptr;
+            diags.push_back(h0);
+            halfedges.push_back(h0);
+        }
+        else
+        {
+            h0->next = h1; h1->next = h2; h2->next = h0;
+            h0->prev = h2; h1->prev = h0; h2->prev = h1;
+            newface->adjacent_halfedge = h0;
+            h0->twin = nullptr;
+            h2->twin = nullptr;
+            diags.push_back(h0);
+            diags.push_back(h2);
+            halfedges.push_back(h0);
+            halfedges.push_back(h2);
+        }
 
-		// premier triangle : utiliser hes[0] à la place de h0
-		if (i == 1)
-		{
-			hes[0]->adjacent_face = newface;
-			hes[0]->next = h1; h1->prev = hes[0];
-			h1->next = h2;     h2->prev = h1;
-			h2->next = hes[0]; hes[0]->prev = h2;
-			newface->adjacent_halfedge = hes[0];
-			h2->twin = nullptr;
-			diags.push_back(h2);
-			halfedges.push_back(h2);
-		}
-		// dernier triangle : utiliser hes[last] à la place de h2
-		else if (i == hes.size() - 2)
-		{
-			hes[hes.size() - 1]->adjacent_face = newface;
-			h0->next = h1;              h1->prev = h0;
-			h1->next = hes[hes.size() - 1]; hes[hes.size() - 1]->prev = h1;
-			hes[hes.size() - 1]->next = h0; h0->prev = hes[hes.size() - 1];
-			newface->adjacent_halfedge = h0;
-			h0->twin = nullptr;
-			diags.push_back(h0);
-			halfedges.push_back(h0);
-		}
-		// triangles du milieu
-		else
-		{
-			h0->next = h1; h1->next = h2; h2->next = h0;
-			h0->prev = h2; h1->prev = h0; h2->prev = h1;
-			newface->adjacent_halfedge = h0;
-			h0->twin = nullptr;
-			h2->twin = nullptr;
-			diags.push_back(h0);
-			diags.push_back(h2);
-			halfedges.push_back(h0);
-			halfedges.push_back(h2);
-		}
+        v0->originof = hes[0];
+        hes[i]->source->originof = h1;
+        hes[i+1]->source->originof = h2;
+    }
 
-		// mettre a jour originof
-		v0->originof = hes[0];
-		hes[i]->source->originof = h1;
-		hes[i + 1]->source->originof = h2;
-	}
+    for (unsigned int i = 0; i < diags.size() - 1; i += 2)
+    {
+        diags[i]->twin = diags[i+1];
+        diags[i+1]->twin = diags[i];
+    }
 
-	// lier les twins des diagonales internes
-	for (unsigned int i = 0; i < diags.size() - 1; i += 2)
-	{
-		diags[i]->twin = diags[i + 1];
-		diags[i + 1]->twin = diags[i];
-	}
+    faces.erase(std::remove(faces.begin(), faces.end(), f), faces.end());
+    delete f;
 
-	// supprimer l'ancienne face
-	faces.erase(std::remove(faces.begin(), faces.end(), f), faces.end());
-	delete f;
-
-	return true;
-}
+    return true;
