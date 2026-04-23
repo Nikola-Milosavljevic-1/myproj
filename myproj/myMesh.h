@@ -8,9 +8,9 @@
 class myMesh
 {
 public:
-	std::vector<myVertex *> vertices;
-	std::vector<myHalfedge *> halfedges;
-	std::vector<myFace *> faces;
+	std::vector<myVertex*> vertices;
+	std::vector<myHalfedge*> halfedges;
+	std::vector<myFace*> faces;
 	std::string name;
 
 	void checkMesh();
@@ -20,17 +20,18 @@ public:
 
 	void subdivisionCatmullClark();
 
-	void splitFaceTRIS(myFace *, myPoint3D *);
+	void splitFaceTRIS(myFace*, myPoint3D*);
 
-	void splitEdge(myHalfedge *, myPoint3D *);
-	void splitFaceQUADS(myFace *, myPoint3D *);
+	void splitEdge(myHalfedge*, myPoint3D*);
+	void splitFaceQUADS(myFace*, myPoint3D*);
 
 	void triangulate();
-	bool triangulate(myFace *);
+	bool triangulate(myFace*);
+	void simplify();
+	void simplify(myVertex*);
 
 	void clear();
 
 	myMesh(void);
 	~myMesh(void);
 };
-

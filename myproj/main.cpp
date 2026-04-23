@@ -45,10 +45,11 @@ void menu(int item)
 	{
 	case MENU_TRIANGULATE:
 		{
-			m->triangulate();
-			m->computeNormals();
-			makeBuffers(m);
-			break;
+		m->triangulate();
+		m->checkMesh();
+		m->computeNormals();
+		makeBuffers(m);
+		break;
 		}
 	case MENU_SHADINGTYPE:
 		{

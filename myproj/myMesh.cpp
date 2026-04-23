@@ -5,7 +5,8 @@
 #include <map>
 #include <utility>
 #include <GL/glew.h>
-#include "myvector3d.h"
+#include "myVector3D.h"
+#include <set>
 
 using namespace std;
 
@@ -18,6 +19,7 @@ myMesh::myMesh(void)
 myMesh::~myMesh(void)
 {
 	/**** TODO ****/
+	clear();
 }
 
 void myMesh::clear()
@@ -26,22 +28,50 @@ void myMesh::clear()
 	for (unsigned int i = 0; i < halfedges.size(); i++) if (halfedges[i]) delete halfedges[i];
 	for (unsigned int i = 0; i < faces.size(); i++) if (faces[i]) delete faces[i];
 
-	vector<myVertex *> empty_vertices;    vertices.swap(empty_vertices);
-	vector<myHalfedge *> empty_halfedges; halfedges.swap(empty_halfedges);
-	vector<myFace *> empty_faces;         faces.swap(empty_faces);
+	vector<myVertex*> empty_vertices;    vertices.swap(empty_vertices);
+	vector<myHalfedge*> empty_halfedges; halfedges.swap(empty_halfedges);
+	vector<myFace*> empty_faces;         faces.swap(empty_faces);
 }
 
 void myMesh::checkMesh()
 {
-	vector<myHalfedge *>::iterator it;
-	for (it = halfedges.begin(); it != halfedges.end(); it++)
+	int errors = 0;
+
+	for (auto he : halfedges)
 	{
-		if ((*it)->twin == NULL)
-			break;
+		if (he->twin != nullptr)
+		{
+			if (he->twin->twin != he) { cout << "Error: twin->twin != he\n"; errors++; }
+			if (he->twin->source != he->next->source) { cout << "Error: twin source mismatch\n"; errors++; }
+		}
 	}
-	if (it != halfedges.end())
-		cout << "Error! Not all edges have their twins!\n";
-	else cout << "Each edge has a twin!\n";
+
+	for (auto he : halfedges)
+	{
+		if (he->next->prev != he) { cout << "Error: next->prev != he\n"; errors++; }
+		if (he->prev->next != he) { cout << "Error: prev->next != he\n"; errors++; }
+	}
+
+	for (auto f : faces)
+	{
+		myHalfedge* he = f->adjacent_halfedge;
+		do {
+			if (he->adjacent_face != f) { cout << "Error: face mismatch\n"; errors++; }
+			he = he->next;
+		} while (he != f->adjacent_halfedge);
+	}
+
+	for (auto v : vertices)
+	{
+		if (v->originof != nullptr && v->originof->source != v)
+		{
+			cout << "Error: vertex originof mismatch\n";
+			errors++;
+		}
+	}
+
+	if (errors == 0) cout << "Mesh structure is valid!\n";
+	else cout << errors << " errors found in mesh structure\n";
 }
 
 
@@ -49,7 +79,7 @@ bool myMesh::readFile(std::string filename)
 {
 	string s, t, u;
 	vector<int> faceids;
-	myHalfedge **hedges;
+	myHalfedge** hedges;
 
 	ifstream fin(filename);
 	if (!fin.is_open()) {
@@ -58,21 +88,21 @@ bool myMesh::readFile(std::string filename)
 	}
 	name = filename;
 
-	map<pair<int, int>, myHalfedge *> twin_map;
-	map<pair<int, int>, myHalfedge *>::iterator it;
+	map<pair<int, int>, myHalfedge*> twin_map;
+	map<pair<int, int>, myHalfedge*>::iterator it;
 
 	while (getline(fin, s))
 	{
 		stringstream myline(s);
+		t = "";
 		myline >> t;
 		if (t == "g") {}
 		else if (t == "v")
 		{
 			float x, y, z;
 			myline >> x >> y >> z;
-			cout << "v " << x << " " << y << " " << z << endl;
 			myPoint3D* p = new myPoint3D(x, y, z);
-			myVertex* v = new myVertex;
+			myVertex* v = new myVertex();
 			v->point = p;
 			vertices.push_back(v);
 		}
@@ -81,68 +111,42 @@ bool myMesh::readFile(std::string filename)
 		else if (t == "s") {}
 		else if (t == "f")
 		{
-
+			myFace* f = new myFace();
 			faceids.clear();
-			while (myline >> u) // read indices of vertices from a face into a container - it helps to access them later 
-				faceids.push_back(atoi((u.substr(0, u.find("/"))).c_str()) - 1);
-			if (faceids.size() < 3) // ignore degenerate faces
-				continue;
-
-			hedges = new myHalfedge * [faceids.size()]; // allocate the array for storing pointers to half-edges
-			for (unsigned int i = 0; i < faceids.size(); i++)
-				hedges[i] = new myHalfedge(); // pre-allocate new half-edges
-
-			myFace* f = new myFace(); // allocate the new face
-			f->adjacent_halfedge = hedges[0]; // connect the face with incident edge
-
-
-			while (myline >> u) cout << " " << atoi((u.substr(0, u.find("/"))).c_str());
-
-			cout << endl;
-
-			for (unsigned int i = 0; i < faceids.size(); i++)
-			{
-				int iplusone = (i + 1) % faceids.size();
-				int iminusone = (i - 1 + faceids.size()) % faceids.size();
-
-				// connect prev and next
-				hedges[i]->next = hedges[iplusone];
-				hedges[i]->prev = hedges[iminusone];
-
-				// set origin vertex
-				hedges[i]->source = vertices[faceids[i]];
-				vertices[faceids[i]]->originof = hedges[i];
-
-				// set face
-				hedges[i]->adjacent_face = f;
-
-				// search for the twin using twin_map
-				int a = faceids[i];
-				int b = faceids[iplusone];
-
-				pair<int, int> key = make_pair(a, b);
-				pair<int, int> twin_key = make_pair(b, a);
-		
-				twin_map[key] = hedges[i];
-
-				it = twin_map.find(twin_key);
-				if (it != twin_map.end())
-				{
-					hedges[i]->twin = it->second;
-					it->second->twin = hedges[i];
-				}
-				else
-					hedges[i]->twin = nullptr;
-
-				// push edge to halfedges
-				halfedges.push_back(hedges[i]);
+			while (myline >> u) {
+				int v_idx = atoi((u.substr(0, u.find("/"))).c_str());
+				faceids.push_back(v_idx - 1);
 			}
+			hedges = new myHalfedge * [faceids.size()];
+			for (unsigned int i = 0; i < faceids.size(); i++) {
+				int v_start = faceids[i];
+				int v_end = faceids[(i + 1) % faceids.size()];
 
-			// push face
+				myHalfedge* e = new myHalfedge();
+				hedges[i] = e;
+				e->source = vertices[faceids[i]];
+				vertices[faceids[i]]->originof = e;
+				e->adjacent_face = f;
+				halfedges.push_back(e);
+
+				it = twin_map.find(make_pair(v_end, v_start));
+				if (it != twin_map.end()) {
+					myHalfedge* twin_e = it->second;
+					e->twin = twin_e;
+					twin_e->twin = e;
+				}
+				else {
+					pair<int, int> my_key(v_start, v_end);
+					twin_map[my_key] = e;
+				} //used AI on this part to know how to use map to find twin edge, and it works!
+			}
+			for (unsigned int i = 0; i < faceids.size(); i++) {
+				hedges[i]->next = hedges[(i + 1) % faceids.size()];
+				hedges[(i + 1) % faceids.size()]->prev = hedges[i];
+			}
+			f->adjacent_halfedge = hedges[0];//Reminder:do not use faceid[0] to access vertex
 			faces.push_back(f);
 			delete[] hedges;
-			// push faces to faces in myMesh
-			
 		}
 	}
 
@@ -150,6 +154,20 @@ bool myMesh::readFile(std::string filename)
 	normalize();
 
 	return true;
+}
+
+
+void myMesh::computeNormals()
+{
+	for (unsigned int i = 0; i < faces.size(); ++i) {
+		myFace* f = faces[i];
+		if (f && f->adjacent_halfedge) f->computeNormal();
+	}
+
+	for (unsigned int i = 0; i < vertices.size(); ++i) {
+		myVertex* v = vertices[i];
+		if (v && v->originof) v->computeNormal();
+	}
 }
 
 void myMesh::normalize()
@@ -188,18 +206,18 @@ void myMesh::normalize()
 }
 
 
-void myMesh::splitFaceTRIS(myFace *f, myPoint3D *p)
+void myMesh::splitFaceTRIS(myFace* f, myPoint3D* p)
 {
 	/**** TODO ****/
 }
 
-void myMesh::splitEdge(myHalfedge *e1, myPoint3D *p)
+void myMesh::splitEdge(myHalfedge* e1, myPoint3D* p)
 {
 
 	/**** TODO ****/
 }
 
-void myMesh::splitFaceQUADS(myFace *f, myPoint3D *p)
+void myMesh::splitFaceQUADS(myFace* f, myPoint3D* p)
 {
 	/**** TODO ****/
 }
@@ -210,15 +228,14 @@ void myMesh::subdivisionCatmullClark()
 	/**** TODO ****/
 }
 
-
-void myMesh::computeNormals()
+void myMesh::simplify()
 {
-	for (unsigned int i = 0; i < faces.size(); i++)
-		faces[i]->computeNormal();
+	/**** TODO ****/
+}
 
-	for (unsigned int i = 0; i < vertices.size(); i++)
-		if (vertices[i]->originof != nullptr)
-			vertices[i]->computeNormal();
+void myMesh::simplify(myVertex*)
+{
+	/**** TODO ****/
 }
 
 void myMesh::triangulate()
@@ -227,84 +244,137 @@ void myMesh::triangulate()
 	for (unsigned int i = 0; i < faces_copy.size(); i++)
 		triangulate(faces_copy[i]);
 }
+bool ifPointContainTriangle(myPoint3D* p1, myPoint3D* p2, myPoint3D* p3, myPoint3D* p) {
+	if (!p1 || !p2 || !p3 || !p) return false;
 
+	// Build edge vectors and point vectors
+	myVector3D vAB = (*p2) - (*p1);
+	myVector3D vAP = (*p) - (*p1);
+
+	myVector3D vBC = (*p3) - (*p2);
+	myVector3D vBP = (*p) - (*p2);
+
+	myVector3D vCA = (*p1) - (*p3);
+	myVector3D vCP = (*p) - (*p3);
+
+	// Cross products for each edge with the vector to point
+	myVector3D c1 = vAB.crossproduct(vAP);
+	myVector3D c2 = vBC.crossproduct(vBP);
+	myVector3D c3 = vCA.crossproduct(vCP);
+
+
+	// Check that all cross products point to the same general direction:
+	// dot products between them should be non-negative.
+	double d12 = c1 * c2;
+	double d13 = c1 * c3;
+	double d23 = c2 * c3;
+
+	return (d12 >= 0) && (d13 >= 0) && (d23 >= 0);
+}
+
+bool ifContainTriangle(myPoint3D* p1, myPoint3D* p2, myPoint3D* p3, const std::set<myVertex*>& vertices) {
+	for (const myVertex* v : vertices) {
+		if (!v || !v->point) continue;
+		// skip the triangle's own vertices
+		if (v->point == p1 || v->point == p2 || v->point == p3) continue;
+
+		if (ifPointContainTriangle(p1, p2, p3, v->point)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ifPointsConvex(myPoint3D* p1, myPoint3D* p2, myPoint3D* p3, myVector3D* normal) {
+
+	myVector3D v12 = (*p2) - (*p1);
+	myVector3D v23 = (*p3) - (*p2);
+
+	myVector3D cross = v12.crossproduct(v23);
+	double product = cross * *normal;
+	return product > 0;
+}
+
+
+//return false if already triangle, true othewise.
 bool myMesh::triangulate(myFace* f)
 {
-    vector<myHalfedge*> hes;
-    myHalfedge* he = f->adjacent_halfedge;
-    do {
-        hes.push_back(he);
-        he = he->next;
-    } while (he != f->adjacent_halfedge);
+	vector<myHalfedge*> hes;
+	myHalfedge* he = f->adjacent_halfedge;
+	do {
+		hes.push_back(he);
+		he = he->next;
+	} while (he != f->adjacent_halfedge);
 
-    if (hes.size() == 3) return false;
+	if (hes.size() == 3) return false;
 
-    myVertex* v0 = hes[0]->source;
-    vector<myHalfedge*> diags;
+	myVertex* v0 = hes[0]->source;
+	vector<myHalfedge*> diags;
 
-    for (unsigned int i = 1; i < hes.size() - 1; i++)
-    {
-        myFace* newface = new myFace();
-        faces.push_back(newface);
+	for (unsigned int i = 1; i < hes.size() - 1; i++)
+	{
+		myFace* newface = new myFace();
+		faces.push_back(newface);
 
-        myHalfedge* h0 = new myHalfedge();
-        myHalfedge* h1 = hes[i];
-        myHalfedge* h2 = new myHalfedge();
+		myHalfedge* h0 = new myHalfedge();
+		myHalfedge* h1 = hes[i];
+		myHalfedge* h2 = new myHalfedge();
 
-        h0->source = v0;
-        h2->source = hes[i + 1]->source;
+		h0->source = v0;
+		h2->source = hes[i + 1]->source;
 
-        h0->adjacent_face = newface;
-        h1->adjacent_face = newface;
-        h2->adjacent_face = newface;
+		h0->adjacent_face = newface;
+		h1->adjacent_face = newface;
+		h2->adjacent_face = newface;
 
-        if (i == 1)
-        {
-            hes[0]->adjacent_face = newface;
-            hes[0]->next = h1; h1->prev = hes[0];
-            h1->next = h2;     h2->prev = h1;
-            h2->next = hes[0]; hes[0]->prev = h2;
-            newface->adjacent_halfedge = hes[0];
-            h2->twin = nullptr;
-            diags.push_back(h2);
-            halfedges.push_back(h2);
-        }
-        else if (i == hes.size() - 2)
-        {
-            hes[hes.size()-1]->adjacent_face = newface;
-            h0->next = h1; h1->prev = h0;
-            h1->next = hes[hes.size()-1]; hes[hes.size()-1]->prev = h1;
-            hes[hes.size()-1]->next = h0; h0->prev = hes[hes.size()-1];
-            newface->adjacent_halfedge = h0;
-            h0->twin = nullptr;
-            diags.push_back(h0);
-            halfedges.push_back(h0);
-        }
-        else
-        {
-            h0->next = h1; h1->next = h2; h2->next = h0;
-            h0->prev = h2; h1->prev = h0; h2->prev = h1;
-            newface->adjacent_halfedge = h0;
-            h0->twin = nullptr;
-            h2->twin = nullptr;
-            diags.push_back(h0);
-            diags.push_back(h2);
-            halfedges.push_back(h0);
-            halfedges.push_back(h2);
-        }
+		if (i == 1)
+		{
+			hes[0]->adjacent_face = newface;
+			hes[0]->next = h1; h1->prev = hes[0];
+			h1->next = h2;     h2->prev = h1;
+			h2->next = hes[0]; hes[0]->prev = h2;
+			newface->adjacent_halfedge = hes[0];
+			h2->twin = nullptr;
+			diags.push_back(h2);
+			halfedges.push_back(h2);
+		}
+		else if (i == hes.size() - 2)
+		{
+			hes[hes.size() - 1]->adjacent_face = newface;
+			h0->next = h1; h1->prev = h0;
+			h1->next = hes[hes.size() - 1]; hes[hes.size() - 1]->prev = h1;
+			hes[hes.size() - 1]->next = h0; h0->prev = hes[hes.size() - 1];
+			newface->adjacent_halfedge = h0;
+			h0->twin = nullptr;
+			diags.push_back(h0);
+			halfedges.push_back(h0);
+		}
+		else
+		{
+			h0->next = h1; h1->next = h2; h2->next = h0;
+			h0->prev = h2; h1->prev = h0; h2->prev = h1;
+			newface->adjacent_halfedge = h0;
+			h0->twin = nullptr;
+			h2->twin = nullptr;
+			diags.push_back(h0);
+			diags.push_back(h2);
+			halfedges.push_back(h0);
+			halfedges.push_back(h2);
+		}
 
-        v0->originof = hes[0];
-        hes[i]->source->originof = h1;
-        hes[i+1]->source->originof = h2;
-    }
+		v0->originof = hes[0];
+		hes[i]->source->originof = h1;
+		hes[i + 1]->source->originof = h2;
+	}
 
-    for (unsigned int i = 0; i < diags.size() - 1; i += 2)
-    {
-        diags[i]->twin = diags[i+1];
-        diags[i+1]->twin = diags[i];
-    }
+	for (unsigned int i = 0; i < diags.size() - 1; i += 2)
+	{
+		diags[i]->twin = diags[i + 1];
+		diags[i + 1]->twin = diags[i];
+	}
 
-    faces.erase(std::remove(faces.begin(), faces.end(), f), faces.end());
-    delete f;
+	faces.erase(std::remove(faces.begin(), faces.end(), f), faces.end());
+	delete f;
 
-    return true;
+	return true;
+}
