@@ -299,82 +299,89 @@ bool ifPointsConvex(myPoint3D* p1, myPoint3D* p2, myPoint3D* p3, myVector3D* nor
 //return false if already triangle, true othewise.
 bool myMesh::triangulate(myFace* f)
 {
-	vector<myHalfedge*> hes;
-	myHalfedge* he = f->adjacent_halfedge;
+	f->computeNormal();
+
+	bool isCut = false;
+	std::set<myVertex*> vertexSet;
+	myHalfedge* curr = f->adjacent_halfedge;
 	do {
-		hes.push_back(he);
-		he = he->next;
-	} while (he != f->adjacent_halfedge);
+		vertexSet.insert(curr->source);
+		curr = curr->next;
+	} while (curr != f->adjacent_halfedge);
+	if (vertexSet.size() == 3) return false;
 
-	if (hes.size() == 3) return false;
+	myHalfedge* e1 = f->adjacent_halfedge;
+	myHalfedge* e2 = e1->next;
+	myHalfedge* e3 = e2->next;
+	int totalIter = 0;
+	int maxTotalIter = (int)vertexSet.size() * (int)vertexSet.size() * 4;
 
-	myVertex* v0 = hes[0]->source;
-	vector<myHalfedge*> diags;
+	while (vertexSet.size() >= 3) {
+		isCut = false;
+		if (!ifContainTriangle(e1->source->point, e2->source->point, e3->source->point, vertexSet)
+			&& vertexSet.find(e2->source) != vertexSet.end()) {
+			if (ifPointsConvex(e1->source->point, e2->source->point, e3->source->point, f->normal)) {
+				if (vertexSet.size() == 3) {
+					e1->next = e2; e2->prev = e1;
+					e2->next = e3; e3->prev = e2;
+					e3->next = e1; e1->prev = e3;
+					e1->adjacent_face = f;
+					e2->adjacent_face = f;
+					e3->adjacent_face = f;
+					f->adjacent_halfedge = e1;
+					vertexSet.clear();
+				}
+				else {
+					myHalfedge* e_prev = e1->prev;
+					myFace* newFace = new myFace();
+					myHalfedge* newEdge = new myHalfedge();
+					myHalfedge* newEdgeTwin = new myHalfedge();
 
-	for (unsigned int i = 1; i < hes.size() - 1; i++)
-	{
-		myFace* newface = new myFace();
-		faces.push_back(newface);
+					newEdge->source = e3->source;
+					newEdgeTwin->source = e1->source;
+					newEdge->twin = newEdgeTwin;
+					newEdgeTwin->twin = newEdge;
 
-		myHalfedge* h0 = new myHalfedge();
-		myHalfedge* h1 = hes[i];
-		myHalfedge* h2 = new myHalfedge();
+					newEdge->adjacent_face = newFace;
+					e1->adjacent_face = newFace;
+					e2->adjacent_face = newFace;
 
-		h0->source = v0;
-		h2->source = hes[i + 1]->source;
+					e1->next = e2; e2->prev = e1;
+					e2->next = newEdge; newEdge->prev = e2;
+					newEdge->next = e1; e1->prev = newEdge;
 
-		h0->adjacent_face = newface;
-		h1->adjacent_face = newface;
-		h2->adjacent_face = newface;
+					newFace->adjacent_halfedge = e1;
+					newEdgeTwin->adjacent_face = f;
 
-		if (i == 1)
-		{
-			hes[0]->adjacent_face = newface;
-			hes[0]->next = h1; h1->prev = hes[0];
-			h1->next = h2;     h2->prev = h1;
-			h2->next = hes[0]; hes[0]->prev = h2;
-			newface->adjacent_halfedge = hes[0];
-			h2->twin = nullptr;
-			diags.push_back(h2);
-			halfedges.push_back(h2);
+					e_prev->next = newEdgeTwin;
+					newEdgeTwin->prev = e_prev;
+					newEdgeTwin->next = e3;
+					e3->prev = newEdgeTwin;
+					f->adjacent_halfedge = newEdgeTwin;
+
+					faces.push_back(newFace);
+					halfedges.push_back(newEdge);
+					halfedges.push_back(newEdgeTwin);
+
+					vertexSet.erase(e2->source);
+
+					e1 = newEdgeTwin;
+					e2 = e1->next;
+					e3 = e2->next;
+					isCut = true;
+				}
+			}
 		}
-		else if (i == hes.size() - 2)
-		{
-			hes[hes.size() - 1]->adjacent_face = newface;
-			h0->next = h1; h1->prev = h0;
-			h1->next = hes[hes.size() - 1]; hes[hes.size() - 1]->prev = h1;
-			hes[hes.size() - 1]->next = h0; h0->prev = hes[hes.size() - 1];
-			newface->adjacent_halfedge = h0;
-			h0->twin = nullptr;
-			diags.push_back(h0);
-			halfedges.push_back(h0);
+		if (!isCut) {
+			e1 = e1->next;
+			e2 = e2->next;
+			e3 = e3->next;
+			totalIter++;
+			if (totalIter > maxTotalIter) {
+				cout << "Warning: triangulation gave up on a face\n";
+				break;
+			}
 		}
-		else
-		{
-			h0->next = h1; h1->next = h2; h2->next = h0;
-			h0->prev = h2; h1->prev = h0; h2->prev = h1;
-			newface->adjacent_halfedge = h0;
-			h0->twin = nullptr;
-			h2->twin = nullptr;
-			diags.push_back(h0);
-			diags.push_back(h2);
-			halfedges.push_back(h0);
-			halfedges.push_back(h2);
-		}
-
-		v0->originof = hes[0];
-		hes[i]->source->originof = h1;
-		hes[i + 1]->source->originof = h2;
 	}
-
-	for (unsigned int i = 0; i < diags.size() - 1; i += 2)
-	{
-		diags[i]->twin = diags[i + 1];
-		diags[i + 1]->twin = diags[i];
-	}
-
-	faces.erase(std::remove(faces.begin(), faces.end(), f), faces.end());
-	delete f;
-
 	return true;
 }
