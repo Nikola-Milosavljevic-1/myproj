@@ -20,7 +20,7 @@ enum MENU { MENU_CATMULLCLARK, MENU_DRAWWIREFRAME, MENU_EXIT, MENU_DRAWMESH, MEN
 	MENU_CONTRACTEDGE, MENU_CONTRACTFACE, MENU_DRAWCREASE, MENU_DRAWSILHOUETTE, 
 	MENU_GENERATE, MENU_CUT, MENU_INFLATE, MENU_SELECTEDGE, MENU_SELECTFACE, MENU_SELECTVERTEX,
 	MENU_SHADINGTYPE, MENU_SMOOTHEN, MENU_SPLITEDGE, MENU_SPLITFACE, MENU_SELECTCLEAR, 
-	MENU_TRIANGULATE, MENU_UNDO, MENU_WRITE, MENU_SIMPLIFY, MENU_DRAWNORMALS, MENU_OPENFILE
+	MENU_TRIANGULATE, MENU_UNDO, MENU_WRITE, MENU_SIMPLIFY, MENU_DRAWNORMALS, MENU_OPENFILE, MENU_REVOLUTION
 };
  
 myMesh *m;
@@ -41,136 +41,156 @@ void clear()
 
 void menu(int item)
 {
-	switch(item)
+	switch (item)
 	{
 	case MENU_TRIANGULATE:
-		{
+	{
 		m->triangulate();
 		m->checkMesh();
 		m->computeNormals();
 		makeBuffers(m);
 		break;
-		}
+	}
 	case MENU_SHADINGTYPE:
-		{
-			smooth = !smooth;
-			break;
-		}
+	{
+		smooth = !smooth;
+		break;
+	}
 	case MENU_DRAWMESH:
-		{
-			drawmesh = !drawmesh;
-			break;
-		}
+	{
+		drawmesh = !drawmesh;
+		break;
+	}
 	case MENU_DRAWMESHVERTICES:
-		{
-			drawmeshvertices = !drawmeshvertices;
-			break;
-		}
+	{
+		drawmeshvertices = !drawmeshvertices;
+		break;
+	}
 	case MENU_DRAWWIREFRAME:
-		{
-			drawwireframe = !drawwireframe;
-			break;
-		}
+	{
+		drawwireframe = !drawwireframe;
+		break;
+	}
 	case MENU_DRAWNORMALS:
-		{
-			drawnormals = !drawnormals;
-			break;
-		}
+	{
+		drawnormals = !drawnormals;
+		break;
+	}
 	case MENU_DRAWSILHOUETTE:
-		{
-			drawsilhouette = !drawsilhouette;
-			break;
-		}
+	{
+		drawsilhouette = !drawsilhouette;
+		break;
+	}
 	case MENU_SELECTCLEAR:
-		{
-			clear();
-			break;
-		}
+	{
+		clear();
+		break;
+	}
 	case MENU_SELECTEDGE:
+	{
+		if (pickedpoint == NULL) break;
+		closest_edge = (*m->halfedges.begin());
+		double min = std::numeric_limits<double>::max();
+		for (vector<myHalfedge*>::iterator it = m->halfedges.begin(); it != m->halfedges.end(); it++)
 		{
-			if (pickedpoint == NULL) break;
-			closest_edge = (*m->halfedges.begin());
-			double min = std::numeric_limits<double>::max();
-			for (vector<myHalfedge *>::iterator it = m->halfedges.begin(); it != m->halfedges.end(); it++)
-			{
-				myHalfedge *e = (*it);
-				myVertex *v1 = (*it)->source;
-				if ((*it)->twin == NULL) continue;
-				myVertex *v2 = (*it)->twin->source;
+			myHalfedge* e = (*it);
+			myVertex* v1 = (*it)->source;
+			if ((*it)->twin == NULL) continue;
+			myVertex* v2 = (*it)->twin->source;
 
-				double d = pickedpoint->dist(v1->point, v2->point);
-				if (d < min) { min = d; closest_edge = e; } 
-			}
-			break;
+			double d = pickedpoint->dist(v1->point, v2->point);
+			if (d < min) { min = d; closest_edge = e; }
 		}
+		break;
+	}
 	case MENU_SELECTVERTEX:
+	{
+		if (pickedpoint == NULL) break;
+		closest_vertex = (*m->vertices.begin());
+		double min = std::numeric_limits<double>::max();
+		for (vector<myVertex*>::iterator it = m->vertices.begin(); it != m->vertices.end(); it++)
 		{
-			if (pickedpoint == NULL) break;
-			closest_vertex = (*m->vertices.begin());
-			double min = std::numeric_limits<double>::max();
-			for (vector<myVertex *>::iterator it = m->vertices.begin(); it != m->vertices.end(); it++)
-			{
-				double d = pickedpoint->dist(*( (*it)->point ));
-				if (d<min) { min = d; closest_vertex = *it; }
-			}
-			break;
+			double d = pickedpoint->dist(*((*it)->point));
+			if (d < min) { min = d; closest_vertex = *it; }
 		}
+		break;
+	}
 	case MENU_INFLATE:
-		{
-			for (vector<myVertex *>::iterator it = m->vertices.begin(); it != m->vertices.end(); it++)
-				*((*it)->point) = *((*it)->point) + *((*it)->normal)*0.01;
-			makeBuffers(m);
-			break;
+	{
+		for (vector<myVertex*>::iterator it = m->vertices.begin(); it != m->vertices.end(); it++)
+			*((*it)->point) = *((*it)->point) + *((*it)->normal) * 0.01;
+		makeBuffers(m);
+		break;
 	}
 	case MENU_CATMULLCLARK:
-		{
-			m->subdivisionCatmullClark();
-			clear();
-			m->computeNormals();
-			makeBuffers(m);
-			break;
-		}
+	{
+		m->subdivisionCatmullClark();
+		clear();
+		m->computeNormals();
+		makeBuffers(m);
+		break;
+	}
 	case MENU_SPLITEDGE:
-		{
-			if (pickedpoint != NULL && closest_edge != NULL)	
-				m->splitEdge(closest_edge, pickedpoint);
-			clear();
-			m->computeNormals();
-			makeBuffers(m);
-			break;
-		}		
+	{
+		if (pickedpoint != NULL && closest_edge != NULL)
+			m->splitEdge(closest_edge, pickedpoint);
+		clear();
+		m->computeNormals();
+		makeBuffers(m);
+		break;
+	}
 	case MENU_SPLITFACE:
-		{
-			if (pickedpoint != NULL && closest_face != NULL)	
-				m->splitFaceTRIS(closest_face, pickedpoint);
-			clear();		
-			m->computeNormals();
-			makeBuffers(m);
-			break;
-		}
+	{
+		if (pickedpoint != NULL && closest_face != NULL)
+			m->splitFaceTRIS(closest_face, pickedpoint);
+		clear();
+		m->computeNormals();
+		makeBuffers(m);
+		break;
+	}
 	case MENU_OPENFILE:
-	    {
-			nfdchar_t *outPath = NULL;
-			nfdresult_t result = NFD_OpenDialog("obj", NULL, &outPath);
-			m->clear();
-			m->readFile(outPath);
-			m->computeNormals();
-			makeBuffers(m);
-			break;
-	    }
+	{
+		nfdchar_t* outPath = NULL;
+		nfdresult_t result = NFD_OpenDialog("obj", NULL, &outPath);
+		m->clear();
+		m->readFile(outPath);
+		m->computeNormals();
+		makeBuffers(m);
+		break;
+	}
 	case MENU_EXIT:
-		{
-			m->clear();
-			glDeleteBuffers(10, &buffers[0]);
-			glDeleteVertexArrays(10, &vaos[0]);
-			exit(0);
-			break;
-		}
+	{
+		m->clear();
+		glDeleteBuffers(10, &buffers[0]);
+		glDeleteVertexArrays(10, &vaos[0]);
+		exit(0);
+		break;
+	}
+	case MENU_REVOLUTION:
+	{
+		clear();
+		delete m;
+		m = new myMesh();
+
+		vector<myPoint3D*> profile;
+		profile.push_back(new myPoint3D(0.0, -0.5, 0));   // base du pied
+		profile.push_back(new myPoint3D(0.15, -0.5, 0));   // bord de la base
+		profile.push_back(new myPoint3D(0.15, -0.1, 0));   // pied
+		profile.push_back(new myPoint3D(0.2, 0.0, 0));   // début du chapeau
+		profile.push_back(new myPoint3D(0.5, 0.1, 0));   // chapeau qui s'élargit
+		profile.push_back(new myPoint3D(0.55, 0.25, 0));  // bord large
+		profile.push_back(new myPoint3D(0.4, 0.4, 0));   // courbe haute
+		profile.push_back(new myPoint3D(0.0, 0.5, 0));   // sommet
+		m->createSurfaceOfRevolution(profile, 30);
+		m->computeNormals();
+		makeBuffers(m);
+		break;
+	}
 	}
 	glutPostRedisplay();
 }
 
-void display() 
+void display()
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 

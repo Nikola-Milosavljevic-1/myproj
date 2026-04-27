@@ -2,8 +2,11 @@
 #include "myFace.h"
 #include "myHalfedge.h"
 #include "myVertex.h"
+#include "myPoint3D.h"
 #include <vector>
 #include <string>
+
+
 
 class myMesh
 {
@@ -29,7 +32,7 @@ public:
 	bool triangulate(myFace*);
 	void simplify();
 	void simplify(myVertex*);
-
+	void createSurfaceOfRevolution(std::vector<myPoint3D*> profile, int nSegments);
 	void clear();
 
 	myMesh(void);

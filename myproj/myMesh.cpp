@@ -238,12 +238,92 @@ void myMesh::simplify(myVertex*)
 	/**** TODO ****/
 }
 
+
 void myMesh::triangulate()
 {
 	vector<myFace*> faces_copy = faces;
 	for (unsigned int i = 0; i < faces_copy.size(); i++)
 		triangulate(faces_copy[i]);
 }
+
+
+void myMesh::createSurfaceOfRevolution(vector<myPoint3D*> profile, int nSegments)
+{
+	clear(); // vide le mesh existant
+
+	int nProfile = profile.size();
+
+	// créer tous les vertices : nSegments rotations × nProfile points
+	for (int seg = 0; seg < nSegments; seg++)
+	{
+		double angle = 2.0 * 3.14159265 * seg / nSegments;
+		double cosA = cos(angle);
+		double sinA = sin(angle);
+
+		for (int p = 0; p < nProfile; p++)
+		{
+			double x = profile[p]->X * cosA;
+			double y = profile[p]->Y;
+			double z = profile[p]->X * sinA;
+
+			myVertex* v = new myVertex();
+			v->point = new myPoint3D(x, y, z);
+			vertices.push_back(v);
+		}
+	}
+
+	// créer les faces (quads) entre chaque colonne
+	map<pair<int, int>, myHalfedge*> twin_map;
+
+	for (int seg = 0; seg < nSegments; seg++)
+	{
+		int seg_next = (seg + 1) % nSegments;
+
+		for (int p = 0; p < nProfile - 1; p++)
+		{
+			// 4 sommets du quad
+			int v0 = seg * nProfile + p;
+			int v1 = seg_next * nProfile + p;
+			int v2 = seg_next * nProfile + (p + 1);
+			int v3 = seg * nProfile + (p + 1);
+
+			int ids[4] = { v0, v1, v2, v3 };
+
+			myFace* f = new myFace();
+			faces.push_back(f);
+
+			myHalfedge* hes[4];
+			for (int i = 0; i < 4; i++)
+			{
+				hes[i] = new myHalfedge();
+				hes[i]->source = vertices[ids[i]];
+				hes[i]->adjacent_face = f;
+				vertices[ids[i]]->originof = hes[i];
+				halfedges.push_back(hes[i]);
+			}
+
+			for (int i = 0; i < 4; i++)
+			{
+				hes[i]->next = hes[(i + 1) % 4];
+				hes[i]->prev = hes[(i - 1 + 4) % 4];
+
+				int a = ids[i], b = ids[(i + 1) % 4];
+				twin_map[make_pair(a, b)] = hes[i];
+
+				auto it = twin_map.find(make_pair(b, a));
+				if (it != twin_map.end())
+				{
+					hes[i]->twin = it->second;
+					it->second->twin = hes[i];
+				}
+			}
+
+			f->adjacent_halfedge = hes[0];
+		}
+	}
+}
+
+
 bool ifPointContainTriangle(myPoint3D* p1, myPoint3D* p2, myPoint3D* p3, myPoint3D* p) {
 	if (!p1 || !p2 || !p3 || !p) return false;
 

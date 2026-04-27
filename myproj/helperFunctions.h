@@ -16,10 +16,8 @@ void display();
 
 GLuint  shaderprogram;
 
-// width and height of the window.
 int Glut_w = 600, Glut_h = 400;
 
-//Variables and their values for the camera setup.
 myPoint3D camera_eye(0, 0, 2);
 myVector3D camera_up(0, 1, 0);
 myVector3D camera_forward(0, 0, -1);
@@ -517,16 +515,13 @@ void keyboard(unsigned char key, int x, int y) {
 	glutPostRedisplay();
 }
 
-
 void initInterface(int argc, char* argv[])
 {
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_SINGLE | GLUT_RGBA | GLUT_DEPTH | GLUT_MULTISAMPLE);
 	glutCreateWindow("My 4I-IG3 Application!");
-
 	glewInit();
 	glutReshapeWindow(Glut_w, Glut_h);
-
 	glutReshapeFunc(reshape);
 	glutDisplayFunc(display);
 	glutKeyboardFunc(keyboard);
@@ -535,19 +530,13 @@ void initInterface(int argc, char* argv[])
 	glutMouseFunc(mouse);
 	glutMouseWheelFunc(mouseWheel);
 	glutIdleFunc(idle);
-
 	glEnable(GL_DEPTH_TEST);
 	glDepthFunc(GL_LESS);
-
 	glClearColor(1, 1, 1, 0);
-
 	glEnable(GL_MULTISAMPLE);
-
 	GLuint vertexshader = initshaders(GL_VERTEX_SHADER, "shaders/light.vert.glsl");
 	GLuint fragmentshader = initshaders(GL_FRAGMENT_SHADER, "shaders/light.frag.glsl");
 	shaderprogram = initprogram(vertexshader, fragmentshader);
-
-
 	int sm1 = glutCreateMenu(menu);
 	glutAddMenuEntry("Vertex-shading/face-shading", MENU_SHADINGTYPE);
 	glutAddMenuEntry("Mesh", MENU_DRAWMESH);
@@ -556,26 +545,22 @@ void initInterface(int argc, char* argv[])
 	glutAddMenuEntry("Normals", MENU_DRAWNORMALS);
 	glutAddMenuEntry("Silhouette", MENU_DRAWSILHOUETTE);
 	glutAddMenuEntry("Crease", MENU_DRAWCREASE);
-
 	int sm2 = glutCreateMenu(menu);
 	glutAddMenuEntry("Catmull-Clark subdivision", MENU_CATMULLCLARK);
 	glutAddMenuEntry("Loop subdivision", MENU_LOOP);
 	glutAddMenuEntry("Inflate", MENU_INFLATE);
 	glutAddMenuEntry("Smoothen", MENU_SMOOTHEN);
 	glutAddMenuEntry("Simplification", MENU_SIMPLIFY);
-
 	int sm3 = glutCreateMenu(menu);
 	glutAddMenuEntry("Closest Edge", MENU_SELECTEDGE);
 	glutAddMenuEntry("Closest Face", MENU_SELECTFACE);
 	glutAddMenuEntry("Closest Vertex", MENU_SELECTVERTEX);
 	glutAddMenuEntry("Clear", MENU_SELECTCLEAR);
-
 	int sm4 = glutCreateMenu(menu);
 	glutAddMenuEntry("Split edge", MENU_SPLITEDGE);
 	glutAddMenuEntry("Split face", MENU_SPLITFACE);
 	glutAddMenuEntry("Contract edge", MENU_CONTRACTEDGE);
 	glutAddMenuEntry("Contract face", MENU_CONTRACTFACE);
-
 	int m = glutCreateMenu(menu);
 	glutAddSubMenu("Draw", sm1);
 	glutAddSubMenu("Mesh Operations", sm2);
@@ -587,17 +572,12 @@ void initInterface(int argc, char* argv[])
 	glutAddMenuEntry("Undo", MENU_UNDO);
 	glutAddMenuEntry("Generate Mesh", MENU_GENERATE);
 	glutAddMenuEntry("Cut Mesh", MENU_CUT);
+	glutAddMenuEntry("Revolution", MENU_REVOLUTION);
 	glutAddMenuEntry("Exit", MENU_EXIT);
-
+	glutAttachMenu(GLUT_RIGHT_BUTTON);
 	glutAttachMenu(GLUT_RIGHT_BUTTON);
 
 }
-
-
-
-
-
-
 
 
 
