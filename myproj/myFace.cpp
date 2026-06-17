@@ -20,18 +20,14 @@ void myFace::computeNormal()
     normal->dX = 0;
     normal->dY = 0;
     normal->dZ = 0;
-
     myHalfedge* he = adjacent_halfedge;
     do {
         myPoint3D* curr = he->source->point;
         myPoint3D* next = he->next->source->point;
-
         normal->dX += (curr->Y - next->Y) * (curr->Z + next->Z);
         normal->dY += (curr->Z - next->Z) * (curr->X + next->X);
         normal->dZ += (curr->X - next->X) * (curr->Y + next->Y);
-
         he = he->next;
     } while (he != adjacent_halfedge);
-
     normal->normalize();
 }
